@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { CalendarPlus, Check, Copy, ExternalLink, Info, MapPinPlus, Plane, Plus, X } from "lucide-react"
+import { CalendarPlus, Check, Copy, ExternalLink, Info, MapPinPlus, Plane, Plus, TrainFront, X } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -771,6 +771,25 @@ export default function App() {
             <Plane className="size-4 lg:size-5" />
             航空券予約依頼メッセージ作成
           </h1>
+          <nav
+            aria-label="交通手段の切り替え"
+            className="bg-muted mx-auto mt-3 grid max-w-sm grid-cols-2 rounded-lg p-1"
+          >
+            <span
+              aria-current="page"
+              className="bg-background flex h-9 items-center justify-center gap-2 rounded-md text-sm font-semibold shadow-sm lg:text-base"
+            >
+              <Plane className="size-4" />
+              航空券
+            </span>
+            <a
+              href="https://gp-0ga.github.io/train-request-tool/"
+              className="text-muted-foreground hover:text-foreground flex h-9 items-center justify-center gap-2 rounded-md text-sm font-semibold transition-colors lg:text-base"
+            >
+              <TrainFront className="size-4" />
+              JR特急
+            </a>
+          </nav>
         </header>
 
         {showScheduleNotice && (
