@@ -7,7 +7,7 @@
 次の2種類で変更に気づけるようにしています。
 
 - GitHub Actions `Monitor flight schedule sources`
-  - 毎朝6時（日本時間）に公式ソースの `ETag` / `Last-Modified` / `Content-Length` を確認します。
+  - 毎朝6時（日本時間）に公式ソースを取得し、取得できたページは本文のSHA-256ハッシュと `ETag` / `Last-Modified` を確認します。自動取得を拒否するサイトはHTTPステータスの変化を監視します。
   - 前回スキャンとの差分がある場合は `npm run flights:scan` が失敗し、Actions 上で確認が必要だと分かります。
 - アプリ画面の通知
   - `SCHEDULE_DATA_VERSION` が利用者の前回確認済みバージョンと違う場合に「航空便データが更新されています」と表示します。
@@ -54,7 +54,7 @@ npm run build
 npm run flights:scan
 ```
 
-初回または公式ソースのヘッダーが変わった場合、`data/flight-source-status.json` が更新され、コマンドは確認を促すために失敗します。内容を確認して問題なければ、その更新されたスナップショットもコミットしてください。
+初回または公式ソースの公開内容が変わった場合、`data/flight-source-status.json` が更新され、コマンドは確認を促すために失敗します。内容を確認して問題なければ、その更新されたスナップショットもコミットしてください。
 
 ## 5. 公開前確認
 
