@@ -57,15 +57,27 @@ for (const [route, routeFlights] of routes) {
     errors.push(`${route}: 便がありません`)
     continue
   }
-  const seen = new Set()
   for (const flight of routeFlights) {
     const label = `${route}/${flight.flightNo ?? "(便名なし)"}`
     if (!/^[A-Z0-9]{2}\d{3,4}$/.test(flight.flightNo ?? "")) errors.push(`${label}: 便名形式が不正です`)
-    if (seen.has(flight.flightNo)) errors.push(`${route}: ${flight.flightNo} が重複しています`)
-    seen.add(flight.flightNo)
     if (!isTime(flight.dep)) errors.push(`${label}: 出発時刻が HH:mm ではありません`)
     if (!isTime(flight.arr)) errors.push(`${label}: 到着時刻が HH:mm ではありません`)
     if (!["AM", "PM"].includes(flight.period)) errors.push(`${label}: period は AM/PM にしてください`)
+    if (isTime(flight.dep) && flight.period !== (Number(flight.dep.slice(0, 2)) < 12 ? "AM" : "PM")) {
+      errors.push(`${label}: period が出発時刻と一致しません`)
+    }
+    if (flight.operatingFrom && !isDate(flight.operatingFrom)) {
+      errors.push(`${label}: operatingFrom は YYYY-MM-DD にしてください`)
+    }
+    if (flight.operatingTo && !isDate(flight.operatingTo)) {
+      errors.push(`${label}: operatingTo は YYYY-MM-DD にしてください`)
+    }
+    if (flight.operatingFrom && flight.operatingTo && flight.operatingFrom > flight.operatingTo) {
+      errors.push(`${label}: operatingFrom が operatingTo より後です`)
+    }
+    if (flight.operatingDates?.some((date) => !isDate(date))) {
+      errors.push(`${label}: operatingDates は YYYY-MM-DD の配列にしてください`)
+    }
     if (flight.operatingWeekdays?.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) {
       errors.push(`${label}: operatingWeekdays は 0〜6 の配列にしてください`)
     }
@@ -75,6 +87,57 @@ for (const [route, routeFlights] of routes) {
     if (flight.nonOperatingDates?.some((date) => !isDate(date))) {
       errors.push(`${label}: nonOperatingDates は YYYY-MM-DD の配列にしてください`)
     }
+  }
+}
+
+function datesBetween(from, to) {
+  const dates = []
+  for (let date = new Date(`${from}T00:00:00Z`); date <= new Date(`${to}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + 1)) {
+    dates.push(date.toISOString().slice(0, 10))
+  }
+  return dates
+}
+
+function operatesOn(flight, date) {
+  if (flight.operatingFrom && date < flight.operatingFrom) return false
+  if (flight.operatingTo && date > flight.operatingTo) return false
+  if (flight.operatingDates && !flight.operatingDates.includes(date)) return false
+  const parsed = new Date(`${date}T00:00:00Z`)
+  if (flight.operatingWeekdays && !flight.operatingWeekdays.includes(parsed.getUTCDay())) return false
+  if (flight.operatingMonths && !flight.operatingMonths.includes(parsed.getUTCMonth() + 1)) return false
+  if (flight.nonOperatingDates?.includes(date)) return false
+  return true
+}
+
+for (const [route, routeFlights] of routes) {
+  for (const date of datesBetween(validFrom, validTo)) {
+    const seen = new Set()
+    for (const flight of routeFlights.filter((entry) => operatesOn(entry, date))) {
+      if (seen.has(flight.flightNo)) errors.push(`${route}/${date}: ${flight.flightNo} の時刻指定が重複しています`)
+      seen.add(flight.flightNo)
+    }
+  }
+}
+
+const snapshots = [
+  ["OKD-KUH", "2026-09-22", ["JL2761@08:00-08:45", "JL2765@14:10-14:55", "JL2767@16:45-17:30"]],
+  ["OKD-KUH", "2026-11-10", ["JL2761@08:00-08:45", "JL2763@12:10-12:55", "JL2765@14:10-14:55", "JL2767@16:45-17:30"]],
+  ["OKD-KUH", "2026-11-14", ["JL2761@08:00-08:45", "JL2763@11:40-12:25", "JL2765@14:10-14:55", "JL2767@16:45-17:30"]],
+  ["OKD-KUH", "2026-12-10", ["JL2761@07:50-08:35", "JL2765@12:50-13:35", "JL2767@17:45-18:30"]],
+  ["OKD-HKD", "2026-09-25", ["JL2741@07:35-08:15", "JL2749@12:45-13:25", "JL2751@14:45-15:25", "JL2755@18:05-18:45", "JL2759@19:20-20:00"]],
+  ["OKD-HKD", "2026-12-10", ["JL2741@07:35-08:15", "JL2745@10:10-10:50", "JL3443@11:15-11:55", "JL2749@14:10-14:50", "JL2751@15:30-16:10", "JL3447@16:40-17:20", "JL2755@17:55-18:35"]],
+  ["OKD-OIR", "2026-10-10", ["JL2795@11:25-12:15"]],
+  ["HKD-OIR", "2026-10-10", []],
+  ["CTS-MMB", "2026-12-10", ["JL2713@07:35-08:20", "NH4861@09:30-10:20", "JL2715@12:40-13:25", "NH4865@13:15-14:05", "JL2719@16:50-17:35", "NH4867@18:40-19:30"]],
+]
+
+for (const [route, date, expected] of snapshots) {
+  const actual = (flights[route] ?? [])
+    .filter((entry) => operatesOn(entry, date))
+    .sort((a, b) => a.dep.localeCompare(b.dep))
+    .map((entry) => `${entry.flightNo}@${entry.dep}-${entry.arr}`)
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    errors.push(`${route}/${date}: 公式確認スナップショットと不一致です (${actual.join(", ")})`)
   }
 }
 

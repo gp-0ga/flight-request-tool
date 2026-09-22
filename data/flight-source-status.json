@@ -1,25 +1,27 @@
 {
-  "scannedAt": "2026-07-19T15:25:35.210Z",
+  "scannedAt": "2026-09-22T02:20:52.722Z",
   "sources": {
     "ana-hokkaido-timetable": {
       "id": "ana-hokkaido-timetable",
       "label": "ANA 北海道内路線時刻表",
-      "url": "https://www.ana.co.jp/guide/plan/airinfo/dom-timetable/pdf/timetable_hokkaido_20260701_20261024.pdf",
+      "url": "https://www.ana.co.jp/ja/jp/guide/plan/airinfo/dom-timetable/",
       "status": 200,
-      "etag": "\"10ab9c-64fef3196ac00-gzip\"",
-      "lastModified": "Tue, 21 Apr 2026 02:30:08 GMT",
-      "contentLength": "0",
-      "checkedAt": "2026-07-19T15:25:35.208Z"
+      "etag": "W/\"8c739-65c08e0f212ff-gzip\"",
+      "lastModified": "Tue, 22 Sep 2026 02:11:03 GMT",
+      "contentLength": "575768",
+      "contentHash": "e193fbc847581e574d3f2924ea533d0ab7931523f8eab267866c88c8e858a4b5",
+      "checkedAt": "2026-09-22T02:20:52.432Z"
     },
-    "jal-domestic-operation": {
-      "id": "jal-domestic-operation",
+    "jal-domestic-timetable": {
+      "id": "jal-domestic-timetable",
       "label": "JAL 国内線 運航路線・時刻表",
-      "url": "https://www.jal.co.jp/jp/ja/dom/route/plan/operation.html",
+      "url": "https://www.jal.co.jp/jp/ja/dom/route/time/",
       "status": 403,
       "etag": null,
       "lastModified": null,
-      "contentLength": "428",
-      "checkedAt": "2026-07-19T15:25:26.127Z"
+      "contentLength": "412",
+      "contentHash": null,
+      "checkedAt": "2026-09-22T02:20:52.364Z"
     },
     "hac-route-time": {
       "id": "hac-route-time",
@@ -28,8 +30,9 @@
       "status": 200,
       "etag": null,
       "lastModified": null,
-      "contentLength": null,
-      "checkedAt": "2026-07-19T15:25:26.302Z"
+      "contentLength": "57604",
+      "contentHash": "ee45365e2a8a8dec82cc6b914493ea1990cad5c94cc71dea42ac5625ff77eed9",
+      "checkedAt": "2026-09-22T02:20:52.721Z"
     }
   }
 }
