@@ -4,6 +4,8 @@
 
 **公開URL**: https://gp-0ga.github.io/flight-request-tool/
 
+**PCで航空券とJR特急を並べて比較**: https://gp-0ga.github.io/flight-request-tool/compare/ （スマホではタブ切替）
+
 ## 開発
 
 ```bash
