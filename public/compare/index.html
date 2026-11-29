@@ -32,7 +32,6 @@
         background: var(--panel);
       }
       h1 { margin: 0; font-size: 1rem; font-weight: 700; }
-      .hint { color: var(--muted); font-size: 0.8rem; }
 
       /* 狭い画面用のタブ。PC幅では隠す */
       .tabs {
@@ -92,7 +91,6 @@
       iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
 
       @media (max-width: 1023px) {
-        .hint { display: none; }
         .tabs { display: grid; }
         main { display: block; padding: 0 0 0; }
         section { display: none; height: 100%; border: 0; border-radius: 0; }
@@ -104,7 +102,6 @@
   <body>
     <header>
       <h1>航空券 / JR特急券 並べて比較</h1>
-      <span class="hint">条件を入れて、所要時間・時刻を見比べられます(左右は独立して操作できます)</span>
     </header>
 
     <div class="tabs" role="tablist" aria-label="交通手段の切り替え">
@@ -172,8 +169,70 @@
             render();
           });
         });
-        wide.addEventListener("change", render);
+        wide.addEventListener("change", function () {
+          render();
+          scheduleAlign();
+        });
         render();
+
+        // ---- 左右の段(見出し・確認日の帯・入力欄・プレビュー)の高さをそろえる ----
+        // 各ツールは同じオリジンなので、iframe内の data-align 付きの要素を直接測れる。
+        // 左右で高いほうに合わせて min-height を設定し、内容が変わるたびに再計算する。
+        var ALIGN_KEYS = ["header", "notice", "form", "preview"];
+        var frames = [panes.flight.querySelector("iframe"), panes.train.querySelector("iframe")];
+        var resizeObserver = new ResizeObserver(scheduleAlign);
+        var alignPending = false;
+
+        function scheduleAlign() {
+          if (alignPending) return;
+          alignPending = true;
+          requestAnimationFrame(function () {
+            alignPending = false;
+            align();
+          });
+        }
+
+        function frameDoc(frame) {
+          try {
+            return frame.contentDocument;
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function align() {
+          var docs = frames.map(frameDoc);
+          ALIGN_KEYS.forEach(function (key) {
+            var els = docs.map(function (doc) {
+              return doc && doc.querySelector('[data-align="' + key + '"]');
+            });
+            els.forEach(function (el) {
+              if (el) {
+                el.style.minHeight = "";
+                resizeObserver.observe(el); // 既に監視中なら何も起きない
+              }
+            });
+            if (!wide.matches || els.some(function (el) { return !el; })) return;
+            var height = Math.max.apply(null, els.map(function (el) { return el.offsetHeight; }));
+            els.forEach(function (el) { el.style.minHeight = height + "px"; });
+          });
+        }
+
+        frames.forEach(function (frame) {
+          frame.addEventListener("load", function () {
+            var doc = frameDoc(frame);
+            if (doc) {
+              // 画面の中身(React描画・確認日の帯の表示/非表示など)が変わったら再計算する
+              new MutationObserver(scheduleAlign).observe(doc.documentElement, {
+                childList: true,
+                subtree: true,
+                characterData: true,
+              });
+            }
+            scheduleAlign();
+          });
+        });
+        window.addEventListener("resize", scheduleAlign);
       })();
     </script>
   </body>
