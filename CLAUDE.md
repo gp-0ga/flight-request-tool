@@ -38,6 +38,7 @@ PCで航空券とJR特急券を見比べるための静的ページ[public/compa
 - iframeのURLは`/flight-request-tool/?embed=1`と`/train-request-tool/?embed=1`（ルート相対）。GitHub Pagesの同一オリジン(`gp-0ga.github.io`)で配信されるので、クリップボード・カレンダー登録もそのまま動く
 - `?embed=1`を付けると各ツールは交通手段の切替ナビ(`isEmbedded`)を隠す。JRツール側にも同じ処理がある
 - `lg`(1024px)以上は左右2カラム。未満はタブ切替で、表示中のタブのiframeだけ読み込む。スマホでの通常利用は従来どおり各ツールの切替タブ（別サイトへのリンク）で、「並べて比較」リンクは`lg`以上でのみ表示する
+- **左右の高さ合わせ**: 各ツールの主要な段に`data-align="header|notice|form|preview"`を付けてあり、比較ページのスクリプトが同一オリジンのiframe内のこれらを測って、高いほうに合わせて`min-height`を設定する（ResizeObserver/MutationObserverで内容の変化に追従。タブ切替の狭い画面では何もしない）。両ツールの`data-align`と段の順序（見出し→確認日の帯→入力カード→プレビューカード）を変える場合は、この処理も確認すること
 - JRツールのURLを変える場合は、このページのiframe URLも更新すること
 
 ## カレンダー登録の実装メモ
