@@ -40,13 +40,15 @@ PCで航空券とJR特急券を見比べるための静的ページ[public/compa
 - `lg`(1024px)以上は左右2カラム。未満はタブ切替で、表示中のタブのiframeだけ読み込む。スマホでの通常利用は従来どおり各ツールの切替タブ（別サイトへのリンク）で、「並べて比較」リンクは`lg`以上でのみ表示する
 - JRツールのURLを変える場合は、このページのiframe URLも更新すること
 
-## カレンダー一括登録の実装メモ
+## カレンダー登録の実装メモ
 
-選択済みの往路・復路便をまとめてカレンダーに登録できるようにしている（[App.tsx](src/App.tsx)の`handleAddToCalendar`）。端末によって配信方式を3つに分けている:
+「カレンダーに登録」は、全端末でGoogleカレンダーの登録パネルを開閉する（[App.tsx](src/App.tsx)の`handleAddToCalendar`）。会社のPC/iPhoneなど、ブラウザの標準アカウントがGoogleカレンダーの登録先と違う端末でも使えるようにするための構成:
 
-- **Windows PC**: `.ics`をダウンロードしてもファイル関連付けがなくダブルクリックしても反応せず、仮に開けてもGoogleカレンダーではなくOS既定のアプリに渡るだけで登録に至らない。そのため`isWindows()`判定時は、選択済みの各便についてGoogleカレンダーのクイック追加リンク(`calendar.google.com/calendar/render?action=TEMPLATE...`、ローカル時刻+`ctz=Asia/Tokyo`)を`window.open`で新規タブとして直接開く(`buildGoogleCalendarUrl`)。ダウンロード・ファイル操作は発生しない
-- **iOS**: `.ics`を`buildIcs`で生成し、Blob URLへ`location.href`で遷移してカレンダー追加のプレビュー画面を出す。**Blob + `download`属性はiOSで「ファイルに保存」に落ちてしまいカレンダー追加画面が出ないため、`download`属性は付けない。** `data:` URLへのnavigateはChromiumではセキュリティ上ブロックされるため、この経路の動作確認は開発環境のブラウザでは完結せず実機(iPhone Safari)での確認が必須
-- **上記以外(Android等)**: `.ics`をBlobダウンロードするフォールバック(現状未検証・未対応、今後の課題)
+- **登録先アカウント**: パネル内の「登録先のGoogleアカウント（メールアドレス）」に入力する。[src/lib/googleAccount.ts](src/lib/googleAccount.ts)がlocalStorage（キー`travel-request-tools:google-account`）に保存し、GoogleカレンダーのURLに`authuser=<メール>`を付ける（`withGoogleAccount`）。未入力・形式不正なら何も付けない。**メールアドレスはソースに書かない**（このリポジトリは公開のため）。航空券ツールとJR特急券ツールは同一オリジンなので、一度の入力で両方に反映される
+- **1件ずつリンクで開く**: 往復は2件になり、複数タブの自動起動はブロックされやすいので`window.open`は使わず、便ごとのリンクを一覧表示する。リンクは`calendar.google.com/calendar/render?action=TEMPLATE...`（ローカル時刻+`ctz=Asia/Tokyo`。UTC変換する.ics用の`toIcsUtc`とは別物）
+- **予備の.ics**: パネル下の「標準のカレンダー用(.ics)で保存」（`handleDownloadIcs`）。iOSはBlob + `download`属性だと「ファイルに保存」に落ちるため、`download`属性を付けずBlob URLへ`location.href`で遷移する。`data:` URLへのnavigateはChromiumでブロックされるため、この経路は実機(iPhone Safari)での確認が必須
+- PC用とモバイル用で同じパネルを2か所に置くため、入力欄のidは`renderCalendarRegistrationLinks`の引数で重複させない
+- `authuser`による登録先の切替は、実際の会社端末での確認が必要（開発環境では確認できない）
 
 `.ics`はRFC5545準拠のため、改行は`\r\n`のみ、`METHOD:PUBLISH`を付与、`UID`は`crypto.randomUUID()`でグローバルに一意化、75オクテット超の行はUTF-8バイト境界を壊さず折り返す(日本語の便名・空港名が長くなりがちなため特に重要)。
 
