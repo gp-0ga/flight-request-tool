@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { CalendarPlus, Check, Copy, ExternalLink, Info, MapPinPlus, Plane, Plus, TrainFront, X } from "lucide-react"
+import { CalendarPlus, Check, Columns2, Copy, ExternalLink, Info, MapPinPlus, Plane, Plus, TrainFront, X } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -25,6 +25,9 @@ import {
 } from "@/data/flights"
 
 type TripType = "roundtrip" | "oneway"
+
+// 比較ページ(/compare/)のiframe内では交通手段の切替ナビを隠す(?embed=1)
+const isEmbedded = new URLSearchParams(window.location.search).get("embed") === "1"
 
 type LegState = {
   period: "ALL" | Period
@@ -771,25 +774,34 @@ export default function App() {
             <Plane className="size-4 lg:size-5" />
             航空券予約依頼メッセージ作成
           </h1>
-          <nav
-            aria-label="交通手段の切り替え"
-            className="bg-muted mx-auto mt-3 grid max-w-sm grid-cols-2 rounded-lg p-1"
-          >
-            <span
-              aria-current="page"
-              className="bg-background flex h-9 items-center justify-center gap-2 rounded-md text-sm font-semibold shadow-sm lg:text-base"
+          {!isEmbedded && (
+            <nav
+              aria-label="交通手段の切り替え"
+              className="bg-muted mx-auto mt-3 grid max-w-sm grid-cols-2 rounded-lg p-1 lg:max-w-lg lg:grid-cols-3"
             >
-              <Plane className="size-4" />
-              航空券
-            </span>
-            <a
-              href="https://gp-0ga.github.io/train-request-tool/"
-              className="text-muted-foreground hover:text-foreground flex h-9 items-center justify-center gap-2 rounded-md text-sm font-semibold transition-colors lg:text-base"
-            >
-              <TrainFront className="size-4" />
-              JR特急
-            </a>
-          </nav>
+              <span
+                aria-current="page"
+                className="bg-background flex h-9 items-center justify-center gap-2 rounded-md text-sm font-semibold shadow-sm lg:text-base"
+              >
+                <Plane className="size-4" />
+                航空券
+              </span>
+              <a
+                href="https://gp-0ga.github.io/train-request-tool/"
+                className="text-muted-foreground hover:text-foreground flex h-9 items-center justify-center gap-2 rounded-md text-sm font-semibold transition-colors lg:text-base"
+              >
+                <TrainFront className="size-4" />
+                JR特急
+              </a>
+              <a
+                href="https://gp-0ga.github.io/flight-request-tool/compare/"
+                className="text-muted-foreground hover:text-foreground hidden h-9 items-center justify-center gap-2 rounded-md text-sm font-semibold transition-colors lg:flex lg:text-base"
+              >
+                <Columns2 className="size-4" />
+                並べて比較
+              </a>
+            </nav>
+          )}
         </header>
 
         {showScheduleNotice && (

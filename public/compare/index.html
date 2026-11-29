@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <title>航空券 / JR特急 並べて比較</title>
+    <style>
+      :root {
+        --bg: #f4f5f7;
+        --panel: #ffffff;
+        --text: #1c1f26;
+        --muted: #5b6270;
+        --border: #d9dde4;
+        --flight: #1d4ed8;
+        --train: #0f766e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161b;
+          --panel: #1d2027;
+          --text: #eceef2;
+          --muted: #a0a7b4;
+          --border: #343944;
+          --flight: #7aa2ff;
+          --train: #4fd1c0;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+      }
+      h1 { margin: 0; font-size: 1rem; font-weight: 700; }
+      .hint { color: var(--muted); font-size: 0.8rem; }
+
+      /* 狭い画面用のタブ。PC幅では隠す */
+      .tabs {
+        display: none;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        padding: 4px;
+        margin: 8px 16px;
+        border-radius: 10px;
+        background: var(--border);
+      }
+      .tabs button {
+        height: 36px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--muted);
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tabs button[aria-selected="true"] {
+        background: var(--panel);
+        color: var(--text);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+      }
+
+      main {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        padding: 12px 16px 16px;
+      }
+      section {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--panel);
+      }
+      .pane-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 12px;
+        border-bottom: 1px solid var(--border);
+        font-size: 0.85rem;
+        font-weight: 700;
+      }
+      #pane-flight .pane-head { color: var(--flight); }
+      #pane-train .pane-head { color: var(--train); }
+      .pane-head a { color: var(--muted); font-weight: 400; font-size: 0.78rem; }
+      iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
+
+      @media (max-width: 1023px) {
+        .hint { display: none; }
+        .tabs { display: grid; }
+        main { display: block; padding: 0 0 0; }
+        section { display: none; height: 100%; border: 0; border-radius: 0; }
+        section.active { display: flex; }
+        .pane-head { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>航空券 / JR特急 並べて比較</h1>
+      <span class="hint">条件を入れて、所要時間・時刻を見比べられます(左右は独立して操作できます)</span>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="交通手段の切り替え">
+      <button type="button" role="tab" id="tab-flight" data-target="flight" aria-selected="true">航空券</button>
+      <button type="button" role="tab" id="tab-train" data-target="train" aria-selected="false">JR特急</button>
+    </div>
+
+    <main>
+      <section id="pane-flight" class="active">
+        <div class="pane-head">
+          <span>航空券</span>
+          <a href="/flight-request-tool/" target="_blank" rel="noopener">単独で開く</a>
+        </div>
+        <iframe
+          title="航空券予約依頼メッセージ作成"
+          data-src="/flight-request-tool/?embed=1"
+          allow="clipboard-write"
+        ></iframe>
+      </section>
+      <section id="pane-train">
+        <div class="pane-head">
+          <span>JR特急</span>
+          <a href="/train-request-tool/" target="_blank" rel="noopener">単独で開く</a>
+        </div>
+        <iframe
+          title="JR特急予約依頼メッセージ作成"
+          data-src="/train-request-tool/?embed=1"
+          allow="clipboard-write"
+        ></iframe>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        var wide = window.matchMedia("(min-width: 1024px)");
+        var panes = { flight: document.getElementById("pane-flight"), train: document.getElementById("pane-train") };
+        var tabs = document.querySelectorAll(".tabs button");
+        var current = location.hash === "#train" ? "train" : "flight";
+
+        function load(name) {
+          var frame = panes[name].querySelector("iframe");
+          if (!frame.getAttribute("src")) frame.setAttribute("src", frame.dataset.src);
+        }
+
+        function render() {
+          Object.keys(panes).forEach(function (name) {
+            panes[name].classList.toggle("active", name === current);
+          });
+          tabs.forEach(function (tab) {
+            tab.setAttribute("aria-selected", String(tab.dataset.target === current));
+          });
+          // PC幅では両方読み込む。狭い画面では表示中のタブだけ読み込む
+          if (wide.matches) {
+            load("flight");
+            load("train");
+          } else {
+            load(current);
+          }
+        }
+
+        tabs.forEach(function (tab) {
+          tab.addEventListener("click", function () {
+            current = tab.dataset.target;
+            history.replaceState(null, "", current === "train" ? "#train" : "#flight");
+            render();
+          });
+        });
+        wide.addEventListener("change", render);
+        render();
+      })();
+    </script>
+  </body>
+</html>
