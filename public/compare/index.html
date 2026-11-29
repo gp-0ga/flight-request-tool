@@ -12,19 +12,6 @@
         --text: #1c1f26;
         --muted: #5b6270;
         --border: #d9dde4;
-        --flight: #1d4ed8;
-        --train: #0f766e;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #14161b;
-          --panel: #1d2027;
-          --text: #eceef2;
-          --muted: #a0a7b4;
-          --border: #343944;
-          --flight: #7aa2ff;
-          --train: #4fd1c0;
-        }
       }
       * { box-sizing: border-box; }
       html, body { height: 100%; margin: 0; }
@@ -101,8 +88,6 @@
         font-size: 0.85rem;
         font-weight: 700;
       }
-      #pane-flight .pane-head { color: var(--flight); }
-      #pane-train .pane-head { color: var(--train); }
       .pane-head a { color: var(--muted); font-weight: 400; font-size: 0.78rem; }
       iframe { flex: 1; width: 100%; border: 0; background: var(--bg); }
 

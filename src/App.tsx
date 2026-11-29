@@ -768,7 +768,7 @@ export default function App() {
 
   return (
     <div className="bg-background min-h-svh">
-      <div className="mx-auto max-w-md space-y-3 p-3 pb-20 lg:max-w-[70rem] lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-4 lg:space-y-0 lg:pb-3">
+      <div className={`mx-auto space-y-3 p-3 pb-20 lg:max-w-[70rem] lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-4 lg:space-y-0 lg:pb-3 ${isEmbedded ? "max-w-2xl" : "max-w-md"}`}>
         <header className="text-center lg:col-span-2">
           <h1 className="inline-flex items-center justify-center gap-1.5 text-base font-bold lg:text-xl">
             <Plane className="size-4 lg:size-5" />
