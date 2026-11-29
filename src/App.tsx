@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { AIRPORTS, airportLabel } from "@/data/airports"
+import { isValidGoogleAccount, loadGoogleAccount, saveGoogleAccount, withGoogleAccount } from "@/lib/googleAccount"
 import {
   SCHEDULE_DATA_VERSION,
   SCHEDULE_SOURCE_LINKS,
@@ -169,17 +170,13 @@ function isIOS(): boolean {
   return isAppleTouchDevice || isIPadOS
 }
 
-function isWindows(): boolean {
-  return /Windows/.test(navigator.userAgent)
-}
-
 // Googleカレンダーのクイック追加は日本時間のローカル時刻文字列+ctzパラメータを使う
 // (UTC変換した.ics用のtoIcsUtcとは別物)
 function toCalendarDateTime(date: string, time: string): string {
   return `${date.replaceAll("-", "")}T${time.replace(":", "")}00`
 }
 
-function buildGoogleCalendarUrl(event: CalendarEvent): string {
+function buildGoogleCalendarUrl(event: CalendarEvent, account: string): string {
   const url = new URL("https://calendar.google.com/calendar/render")
   url.searchParams.set("action", "TEMPLATE")
   url.searchParams.set("text", event.summary)
@@ -189,7 +186,7 @@ function buildGoogleCalendarUrl(event: CalendarEvent): string {
   )
   url.searchParams.set("location", event.location)
   url.searchParams.set("ctz", "Asia/Tokyo")
-  return url.toString()
+  return withGoogleAccount(url.toString(), account)
 }
 
 type CalendarEvent = {
@@ -345,6 +342,7 @@ export default function App() {
   const [inboundBackup, setInboundBackup] = useState<BackupLegState | null>(null)
   const [copied, setCopied] = useState(false)
   const [showGoogleCalendarLinks, setShowGoogleCalendarLinks] = useState(false)
+  const [googleAccount, setGoogleAccount] = useState(loadGoogleAccount)
   const [seenScheduleVersion, setSeenScheduleVersion] = useState<string | null>(() =>
     localStorage.getItem(scheduleSeenStorageKey)
   )
@@ -561,30 +559,22 @@ export default function App() {
     setTimeout(() => setCopied(false), 1500)
   }
 
+  // 「カレンダーに登録」はGoogleカレンダーの登録パネルを開閉する。
+  // Googleカレンダーは登録先アカウントを指定でき、会社の端末でも使いやすいため全端末で
+  // これを基本にする。複数便はタブの自動起動がブロックされやすいので、1便ずつリンクで開く。
   const handleAddToCalendar = () => {
     if (calendarEvents.length === 0) return
+    setShowGoogleCalendarLinks((current) => !current)
+  }
 
-    // Windows PCでは.icsをダウンロードしてもファイル関連付けがなく
-    // ダブルクリックしても何も起きない上に、開けたとしてもGoogle
-    // カレンダーではなくOS既定のカレンダーアプリに渡るだけなので、
-    // Googleカレンダーのクイック追加を使う。ただし複数タブの自動起動は
-    // ブラウザにブロックされやすいため、複数便は登録リンクを一覧表示する。
-    if (isWindows()) {
-      if (calendarEvents.length === 1) {
-        const event = calendarEvents[0]
-        window.open(buildGoogleCalendarUrl(event), "_blank", "noopener,noreferrer")
-        return
-      }
-      setShowGoogleCalendarLinks(true)
-      return
-    }
-
+  // 予備: iPhone/Mac標準のカレンダーなどGoogle以外へ取り込みたい場合の.ics
+  const handleDownloadIcs = () => {
+    if (calendarEvents.length === 0) return
     const ics = buildIcs(calendarEvents)
 
-    // iOSはBlob+download属性だと「ファイルに保存」に落ちてしまい
-    // カレンダー追加画面が出ない。download属性を付けずBlob URLへ
-    // location.href遷移するとカレンダー追加プレビューが開くため、
-    // iOSだけこの経路にする(data: URLは確定操作が失敗する端末があった)。
+    // iOSはBlob+download属性だと「ファイルに保存」に落ちてしまいカレンダー追加画面が
+    // 出ない。download属性を付けずBlob URLへlocation.href遷移するとカレンダー追加
+    // プレビューが開く(data: URLは確定操作が失敗する端末があった)。
     if (isIOS()) {
       const blob = new Blob([ics], { type: "text/calendar;charset=utf-8;method=PUBLISH" })
       const url = URL.createObjectURL(blob)
@@ -604,16 +594,41 @@ export default function App() {
     URL.revokeObjectURL(url)
   }
 
+  const handleGoogleAccountChange = (value: string) => {
+    setGoogleAccount(value)
+    saveGoogleAccount(value)
+  }
+
   const googleCalendarLinks = calendarEvents.map((event) => ({
     ...event,
-    url: buildGoogleCalendarUrl(event),
+    url: buildGoogleCalendarUrl(event, googleAccount),
   }))
 
-  const calendarRegistrationLinks = showGoogleCalendarLinks ? (
+  const accountInvalid = googleAccount.trim() !== "" && !isValidGoogleAccount(googleAccount)
+  // PC用とモバイル用で2か所に置くため、入力欄のidが重複しないよう接尾辞を受け取る
+  const renderCalendarRegistrationLinks = (idSuffix: string) => showGoogleCalendarLinks ? (
     <div className="border-border bg-muted/40 mt-3 rounded-md border p-2 text-xs lg:text-sm">
-      <p className="mb-2 text-muted-foreground">
-        Googleカレンダーは1便ずつ登録してください。
-      </p>
+      <div className="mb-2 space-y-1">
+        <Label htmlFor={`google-account-${idSuffix}`} className="text-xs lg:text-sm">
+          登録先のGoogleアカウント（メールアドレス）
+        </Label>
+        <input
+          id={`google-account-${idSuffix}`}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          placeholder="example@gmail.com"
+          value={googleAccount}
+          onChange={(e) => handleGoogleAccountChange(e.target.value)}
+          className="border-input bg-background box-border flex h-7 w-full min-w-0 rounded-md border px-2 py-1 text-sm shadow-xs lg:text-[1.09375rem]"
+        />
+        <p className={accountInvalid ? "text-destructive" : "text-muted-foreground"}>
+          {accountInvalid
+            ? "メールアドレスの形式を確認してください。"
+            : "この端末のブラウザにだけ保存されます。未入力なら標準のアカウントに登録されます。"}
+        </p>
+      </div>
+      <p className="mb-1.5 text-muted-foreground">Googleカレンダーは1便ずつ登録してください。</p>
       <div className="grid gap-1.5">
         {googleCalendarLinks.map((event) => (
           <a
@@ -630,6 +645,13 @@ export default function App() {
           </a>
         ))}
       </div>
+      <button
+        type="button"
+        className="text-muted-foreground mt-2 underline underline-offset-2"
+        onClick={handleDownloadIcs}
+      >
+        標準のカレンダー用(.ics)で保存
+      </button>
     </div>
   ) : null
 
@@ -791,7 +813,7 @@ export default function App() {
                 className="text-muted-foreground hover:text-foreground flex h-9 items-center justify-center gap-2 rounded-md text-sm font-semibold transition-colors lg:text-base"
               >
                 <TrainFront className="size-4" />
-                JR特急
+                JR特急券
               </a>
               <a
                 href="https://gp-0ga.github.io/flight-request-tool/compare/"
@@ -1144,13 +1166,13 @@ export default function App() {
               {message}
             </pre>
             <div className="mt-3 hidden gap-2 lg:flex">{actionButtons}</div>
-            <div className="hidden lg:block">{calendarRegistrationLinks}</div>
+            <div className="hidden lg:block">{renderCalendarRegistrationLinks("desktop")}</div>
           </CardContent>
         </Card>
       </div>
 
       <div className="bg-background/95 fixed inset-x-0 bottom-0 border-t p-2 backdrop-blur lg:hidden">
-        <div className="mx-auto max-w-md">{calendarRegistrationLinks}</div>
+        <div className="mx-auto max-w-md">{renderCalendarRegistrationLinks("mobile")}</div>
         <div className="mx-auto flex max-w-md gap-2">{actionButtons}</div>
       </div>
     </div>
