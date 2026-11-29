@@ -791,7 +791,7 @@ export default function App() {
                 className="text-muted-foreground hover:text-foreground flex h-9 items-center justify-center gap-2 rounded-md text-sm font-semibold transition-colors lg:text-base"
               >
                 <TrainFront className="size-4" />
-                JR特急
+                JR特急券
               </a>
               <a
                 href="https://gp-0ga.github.io/flight-request-tool/compare/"

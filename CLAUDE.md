@@ -30,9 +30,9 @@ surge ./dist flight-request-tweaks.surge.sh
 
 Surgeはドメイン直下配信のため、GitHub Pages用の`base: '/flight-request-tool/'`のままビルドするとアセットが404になる。`--base=./`で一時的に相対パスビルドを作るのがポイント。`vite.config.ts`自体は変更・コミットしない。
 
-## 航空券とJR特急の並べて比較ページ
+## 航空券とJR特急券の並べて比較ページ
 
-PCで航空券とJR特急を見比べるための静的ページ[public/compare/index.html](public/compare/index.html)（本番: https://gp-0ga.github.io/flight-request-tool/compare/）。ビルド不要の単一HTMLで、Viteが`dist/compare/`へそのままコピーする。
+PCで航空券とJR特急券を見比べるための静的ページ[public/compare/index.html](public/compare/index.html)（本番: https://gp-0ga.github.io/flight-request-tool/compare/）。ビルド不要の単一HTMLで、Viteが`dist/compare/`へそのままコピーする。
 
 - 2つのツールは独立したリポジトリ・独立したサイトのまま。比較ページは両方を`<iframe>`で並べるだけで、ツール同士の状態は共有しない
 - iframeのURLは`/flight-request-tool/?embed=1`と`/train-request-tool/?embed=1`（ルート相対）。GitHub Pagesの同一オリジン(`gp-0ga.github.io`)で配信されるので、クリップボード・カレンダー登録もそのまま動く
