@@ -19,6 +19,10 @@ export const SCHEDULE_VALID_FROM = "2026-09-01"
 export const SCHEDULE_VALID_TO = "2027-01-04"
 export const SCHEDULE_DATA_VERSION = "2026-09-22"
 export const SCHEDULE_WARNING_DAYS = 14
+// 「ダイヤ更新」ボタンの移動先(GitHub Actionsの実行ページ)。ここで「Run workflow」を押すと、
+// ANA公式の時刻表を確認し、変更があるときだけ確認用のPull Requestが作られる。
+export const SCHEDULE_UPDATE_URL =
+  "https://github.com/gp-0ga/flight-request-tool/actions/workflows/update-flight-schedule.yml"
 export const SCHEDULE_SOURCE_LINKS = [
   {
     label: "ANA 北海道内路線時刻表",
@@ -269,12 +273,43 @@ function isFlightOperatingOnDate(flight: Flight, date: string): boolean {
   return true
 }
 
+// 対応期間外の日付に対する暫定の判定。
+// 期間の端(後ろなら期限なし、前なら開始なし)で有効だったダイヤを、曜日・月の条件だけ
+// 引き継いで当てはめる。期限や運航日の指定がある便は期間外では確実でないため除く。
+function isFlightOperatingProvisionally(flight: Flight, date: string): boolean {
+  const status = getScheduleDateStatus(date)
+  if (status === "after") {
+    if (flight.operatingTo || flight.operatingDates) return false
+  } else if (status === "before") {
+    if (flight.operatingFrom || flight.operatingDates) return false
+  } else {
+    return false
+  }
+
+  const parsedDate = new Date(`${date}T00:00:00`)
+  if (flight.operatingWeekdays && !flight.operatingWeekdays.includes(parsedDate.getDay())) {
+    return false
+  }
+  if (flight.operatingMonths && !flight.operatingMonths.includes(parsedDate.getMonth() + 1)) {
+    return false
+  }
+  return true
+}
+
+// 対応期間外(before/after)の日付かどうか。この場合の便は暫定表示になる
+export function isOutsideSchedule(date: string): boolean {
+  const status = getScheduleDateStatus(date)
+  return status === "before" || status === "after"
+}
+
 export function getFlightsForDate(
   origin: string,
   destination: string,
   date: string
 ): Flight[] {
-  return getFlights(origin, destination).filter((flight) =>
-    isFlightOperatingOnDate(flight, date)
-  )
+  const flights = getFlights(origin, destination)
+  if (isOutsideSchedule(date)) {
+    return flights.filter((flight) => isFlightOperatingProvisionally(flight, date))
+  }
+  return flights.filter((flight) => isFlightOperatingOnDate(flight, date))
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { CalendarPlus, Check, Columns2, Copy, ExternalLink, Info, MapPinPlus, Plane, Plus, TrainFront, X } from "lucide-react"
+import { CalendarPlus, Check, Columns2, Copy, ExternalLink, Info, MapPinPlus, Plane, Plus, RefreshCw, TrainFront, X } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -15,12 +15,14 @@ import { AIRPORTS, airportLabel } from "@/data/airports"
 import { isValidGoogleAccount, loadGoogleAccount, saveGoogleAccount, withGoogleAccount } from "@/lib/googleAccount"
 import {
   SCHEDULE_DATA_VERSION,
+  SCHEDULE_UPDATE_URL,
   SCHEDULE_SOURCE_LINKS,
   SCHEDULE_VALID_TO,
   SCHEDULE_WARNING_DAYS,
   getFlights,
   getFlightsForDate,
-  getScheduleDateStatus,
+  isOutsideSchedule,
+  SCHEDULE_VALID_FROM,
   type Flight,
   type Period,
 } from "@/data/flights"
@@ -94,11 +96,10 @@ function flightLabel(flights: Flight[], flightNo: string): string {
   return f ? `${f.flightNo}(${f.dep}→${f.arr})` : ""
 }
 
+// 事務担当へ送る依頼文に入れる、便がないときの一文。
+// 対応期間外は、利用者向けの案内(画面に表示)を依頼文に混ぜないよう何も入れない。
 function noFlightMessage(date: string): string {
-  const status = getScheduleDateStatus(date)
-  if (status === "before" || status === "after") {
-    return "対応ダイヤ期間外です。航空会社公式サイトで便をご確認ください。"
-  }
+  if (isOutsideSchedule(date)) return ""
   return "選択日に運航する対象便が見つかりません。事務担当または航空会社へご確認ください。"
 }
 
@@ -246,7 +247,7 @@ function LegPicker({
     () => getFlights(origin, destination),
     [origin, destination]
   )
-  const scheduleStatus = getScheduleDateStatus(date)
+  const outsideSchedule = isOutsideSchedule(date)
   const allFlights = useMemo(
     () => getFlightsForDate(origin, destination, date),
     [origin, destination, date]
@@ -267,18 +268,30 @@ function LegPicker({
 
       {beforeControls}
 
-      {scheduleStatus === "before" || scheduleStatus === "after" ? (
-        <p className="text-destructive text-sm lg:text-[1.09375rem]">
-          対応ダイヤ期間外です。航空会社公式サイトで便をご確認ください。
+      {outsideSchedule && (
+        <p className="text-muted-foreground flex items-start gap-1.5 text-xs lg:text-[0.9375rem]">
+          <Info className="mt-0.5 size-3.5 shrink-0 lg:size-4" />
+          <span>
+            対応ダイヤ（{formatDateLongJp(SCHEDULE_VALID_FROM)}〜{formatDateLongJp(SCHEDULE_VALID_TO)}）の期間外のため、
+            直近のダイヤで暫定表示しています。便・時刻は航空会社の公式サイトでご確認ください。
+          </span>
         </p>
-      ) : routeFlights.length === 0 ? (
+      )}
+
+      {routeFlights.length === 0 ? (
         <p className="text-destructive text-sm lg:text-[1.09375rem]">
           該当便が見つかりません。事務担当に直接お問い合わせください。
         </p>
       ) : allFlights.length === 0 ? (
-        <p className="text-destructive text-sm lg:text-[1.09375rem]">
-          選択日に運航する対象便がありません。航空会社公式サイトでご確認ください。
-        </p>
+        outsideSchedule ? (
+          <p className="text-muted-foreground text-xs lg:text-[0.9375rem]">
+            期間外のため便の候補がありません。便を指定せずに依頼文を作成できます。
+          </p>
+        ) : (
+          <p className="text-destructive text-sm lg:text-[1.09375rem]">
+            選択日に運航する対象便がありません。航空会社公式サイトでご確認ください。
+          </p>
+        )
       ) : (
         <div className="space-y-2">
           <div className="flex gap-2">
@@ -407,7 +420,8 @@ export default function App() {
       `${formatDateJp(departureDate)} ${airportLabel(origin)} → ${airportLabel(destination)}`
     )
     if (outboundFlights.length === 0) {
-      lines.push(noFlightMessage(departureDate))
+      const noFlight = noFlightMessage(departureDate)
+      if (noFlight) lines.push(noFlight)
     } else if (outbound.flightNo) {
       lines.push(flightLabel(outboundFlights, outbound.flightNo))
     }
@@ -419,7 +433,8 @@ export default function App() {
         `${formatDateJp(returnDate)} ${airportLabel(inboundOrigin)} → ${airportLabel(inboundDestination)}`
       )
       if (inboundFlights.length === 0) {
-        lines.push(noFlightMessage(returnDate))
+        const noFlight = noFlightMessage(returnDate)
+        if (noFlight) lines.push(noFlight)
       } else if (inbound.flightNo) {
         lines.push(flightLabel(inboundFlights, inbound.flightNo))
       }
@@ -826,32 +841,44 @@ export default function App() {
           )}
         </header>
 
-        {showScheduleNotice && (
-          <div data-align="notice" className="border-foreground/20 bg-muted/40 rounded-md border px-3 py-2 text-xs leading-none lg:col-span-2 lg:text-sm">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Info className="size-3.5 shrink-0 lg:size-4" />
-                <span className="truncate">
-                  {hasNewScheduleData
-                    ? `便データ確認日：${formatDateLongJp(SCHEDULE_DATA_VERSION)}`
-                    : isScheduleExpired
-                      ? "対応ダイヤ期間を過ぎています"
-                      : `対応期限まで残り${daysToScheduleEnd}日`}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
-                {SCHEDULE_SOURCE_LINKS.map((source) => (
-                  <a
-                    key={source.url}
-                    href={source.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-2"
-                  >
-                    {source.label}
-                    <ExternalLink className="size-3" />
-                  </a>
-                ))}
+        <div data-align="notice" className="border-foreground/20 bg-muted/40 rounded-md border px-3 py-2 text-xs leading-none lg:col-span-2 lg:text-sm">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Info className="size-3.5 shrink-0 lg:size-4" />
+              <span>
+                {hasNewScheduleData
+                  ? `便データ確認日：${formatDateLongJp(SCHEDULE_DATA_VERSION)}`
+                  : isScheduleExpired
+                    ? "対応ダイヤ期間を過ぎています（直近のダイヤで暫定表示）"
+                    : isScheduleExpiringSoon
+                      ? `対応期限まで残り${daysToScheduleEnd}日`
+                      : `対応ダイヤ：〜${formatDateLongJp(SCHEDULE_VALID_TO)}`}
+              </span>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:flex-1 sm:justify-end">
+              {SCHEDULE_SOURCE_LINKS.map((source) => (
+                <a
+                  key={source.url}
+                  href={source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-2"
+                >
+                  {source.label}
+                  <ExternalLink className="size-3" />
+                </a>
+              ))}
+              <a
+                href={SCHEDULE_UPDATE_URL}
+                target="_blank"
+                rel="noreferrer"
+                title="GitHubの実行ページが開きます。「Run workflow」を押すと、ANAの最新の時刻表を確認し、変更があるときだけ確認用のPull Requestを作ります。"
+                className="border-foreground/30 bg-background text-foreground inline-flex items-center gap-1 rounded border px-1.5 py-1 font-medium active:bg-muted"
+              >
+                <RefreshCw className="size-3" />
+                ダイヤ更新
+              </a>
+              {showScheduleNotice && (
                 <button
                   type="button"
                   className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-2"
@@ -860,10 +887,10 @@ export default function App() {
                   <Check className="size-3" />
                   確認済み
                 </button>
-              </div>
+              )}
             </div>
           </div>
-        )}
+        </div>
 
         <Card data-align="form" className="gap-3 py-3">
           <CardContent className="space-y-3 px-3">

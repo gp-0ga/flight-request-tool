@@ -53,6 +53,22 @@ PCで航空券とJR特急券を見比べるための静的ページ[public/compa
 
 `.ics`はRFC5545準拠のため、改行は`\r\n`のみ、`METHOD:PUBLISH`を付与、`UID`は`crypto.randomUUID()`でグローバルに一意化、75オクテット超の行はUTF-8バイト境界を壊さず折り返す(日本語の便名・空港名が長くなりがちなため特に重要)。
 
+## 対応ダイヤ期間外の扱い
+
+便データの対応期間(`SCHEDULE_VALID_FROM`〜`SCHEDULE_VALID_TO`)の外の日付でも、ツールは通常どおり使える（[src/data/flights.ts](src/data/flights.ts)の`getFlightsForDate`）:
+
+- 期間外は、期間の端で有効なダイヤを**暫定表示**する。後ろなら「`operatingTo`も`operatingDates`もない便」、前なら「`operatingFrom`も`operatingDates`もない便」を、曜日・月の条件だけ引き継いで出す（期限や運航日の指定がある便は期間外では確実でないため除く）
+- 画面には赤字のエラーではなく控えめな注記（「期間外のため暫定表示」）を出す。候補が全くない場合も、便を指定せずに依頼文を作成できる
+- **事務担当へ送る依頼文には、期間外の案内を入れない**（`noFlightMessage`は期間外では空を返す）。利用者向けの案内が依頼文に混ざらないようにするため
+
+## ダイヤ更新ボタンとANA運航分の自動更新
+
+画面上部の帯（常に表示）の「ダイヤ更新」ボタンは、GitHub Actionsの`Update flight schedule`（[.github/workflows/update-flight-schedule.yml](.github/workflows/update-flight-schedule.yml)）の実行ページ（`SCHEDULE_UPDATE_URL`）を開く。静的サイトにはサーバーがなく、ブラウザから他社サイトの読み取りもできないため、更新はActions側で行い、アプリ側は入口のボタンだけを持つ。トークンなどの認証情報はアプリに持たせない。
+
+- 更新処理は[scripts/update-ana-schedule.mjs](scripts/update-ana-schedule.mjs)。ANAのPDFだけが対象で、JAL・HACは自動取得できないため手動（手順は[docs/FLIGHT_SCHEDULE_UPDATE.md](docs/FLIGHT_SCHEDULE_UPDATE.md)）
+- 変更はPull Requestで確認してからマージする（マージで本番反映）。PDFの書式変更などで解析結果が明らかにおかしいときは、データを変えずに異常終了する
+- ANA運航分(NH便)の書き方を変えるとき（`operatingFrom`/`operatingTo`の付け方など）は、このスクリプトとテスト（`npm test`）も合わせて直す。`flights.ts`の各便は1行1オブジェクトの書式を保つこと（スクリプトが行単位で書き換える）
+
 ## 復路の空港を個別に変更できる機能
 
 往路と復路で使う空港が異なるケース(自宅近くに複数空港があり、便によって行き帰りで異なる方を使う等)に対応するため、復路の出発地/目的地は往路と独立して設定できる（[App.tsx](src/App.tsx)の`inboundAirports`state）。通常時(`inboundAirports === null`)は往路の反転(目的地→出発地)を自動で使い、UIも往路と同じ簡潔な表示のまま。「復路の空港を個別に変更」を押すと`inboundAirports`に値が入り、専用の出発地/目的地セレクトが展開される。一度個別設定すると、往路を後から変更しても連動しなくなる(独立した値として保持される)。「×」で閉じると`null`に戻り、通常の反転表示に戻る。
