@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { CalendarPlus, Check, Columns2, Copy, ExternalLink, Info, MapPinPlus, Plane, Plus, RefreshCw, TrainFront, X } from "lucide-react"
+import { useMemo, useState, type ReactNode } from "react"
+import { CalendarPlus, Columns2, Copy, ExternalLink, Info, MapPinPlus, Plane, Plus, RefreshCw, TrainFront, X } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -48,8 +48,6 @@ const dateInputClass =
   "border-input bg-transparent box-border flex h-7 w-full min-w-0 rounded-md border px-2 py-1 text-sm shadow-xs lg:text-[1.09375rem] [&::-webkit-calendar-picker-indicator]:ml-auto [&::-webkit-calendar-picker-indicator]:mr-0"
 const secondaryActionButtonClass =
   "h-7 w-[10.625rem] gap-1.5 active:bg-muted lg:w-[12.25rem] lg:text-[0.9375rem]"
-const scheduleSeenStorageKey = "flight-request-tool:schedule-data-version"
-const scheduleDismissedStorageKey = "flight-request-tool:schedule-notice-dismissed"
 
 function PlanePlusIcon() {
   return (
@@ -356,12 +354,6 @@ export default function App() {
   const [copied, setCopied] = useState(false)
   const [showGoogleCalendarLinks, setShowGoogleCalendarLinks] = useState(false)
   const [googleAccount, setGoogleAccount] = useState(loadGoogleAccount)
-  const [seenScheduleVersion, setSeenScheduleVersion] = useState<string | null>(() =>
-    localStorage.getItem(scheduleSeenStorageKey)
-  )
-  const [scheduleNoticeDismissed, setScheduleNoticeDismissed] = useState(
-    () => localStorage.getItem(scheduleDismissedStorageKey) === SCHEDULE_DATA_VERSION
-  )
   // nullの間は復路の空港を往路から自動で反転させる(目的地→出発地)。
   // 個別に変更されたら独立した値を持ち、往路を変えても連動しなくなる。
   const [inboundAirports, setInboundAirports] = useState<{
@@ -374,23 +366,9 @@ export default function App() {
   const outboundBackupOrigin = outboundBackup?.airport ?? origin
   const inboundBackupDestination = inboundBackup?.airport ?? inboundDestination
   const daysToScheduleEnd = daysUntil(SCHEDULE_VALID_TO)
-  const hasNewScheduleData = seenScheduleVersion !== SCHEDULE_DATA_VERSION
   const isScheduleExpired = daysToScheduleEnd < 0
   const isScheduleExpiringSoon =
     daysToScheduleEnd >= 0 && daysToScheduleEnd <= SCHEDULE_WARNING_DAYS
-  const showScheduleNotice =
-    hasNewScheduleData || isScheduleExpired || (isScheduleExpiringSoon && !scheduleNoticeDismissed)
-
-  useEffect(() => {
-    if (hasNewScheduleData) setScheduleNoticeDismissed(false)
-  }, [hasNewScheduleData])
-
-  const markScheduleNoticeChecked = () => {
-    localStorage.setItem(scheduleSeenStorageKey, SCHEDULE_DATA_VERSION)
-    localStorage.setItem(scheduleDismissedStorageKey, SCHEDULE_DATA_VERSION)
-    setSeenScheduleVersion(SCHEDULE_DATA_VERSION)
-    setScheduleNoticeDismissed(true)
-  }
 
   const outboundFlights = useMemo(
     () => getFlightsForDate(origin, destination, departureDate),
@@ -568,7 +546,13 @@ export default function App() {
     inboundBackupFlights,
   ])
 
+  // 往復で帰着日が出発日より前になっているとき(日付はYYYY-MM-DD形式なので文字列比較でよい)。
+  // 帰着日の入力側でも出発日より前は選べないようにしているが、出発日を後から変えた場合などに起こる
+  const returnBeforeDeparture =
+    tripType === "roundtrip" && departureDate !== "" && returnDate !== "" && returnDate < departureDate
+
   const handleCopy = async () => {
+    if (returnBeforeDeparture) return
     await navigator.clipboard.writeText(message)
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
@@ -578,7 +562,7 @@ export default function App() {
   // Googleカレンダーは登録先アカウントを指定でき、会社の端末でも使いやすいため全端末で
   // これを基本にする。複数便はタブの自動起動がブロックされやすいので、1便ずつリンクで開く。
   const handleAddToCalendar = () => {
-    if (calendarEvents.length === 0) return
+    if (calendarEvents.length === 0 || returnBeforeDeparture) return
     setShowGoogleCalendarLinks((current) => !current)
   }
 
@@ -621,7 +605,7 @@ export default function App() {
 
   const accountInvalid = googleAccount.trim() !== "" && !isValidGoogleAccount(googleAccount)
   // PC用とモバイル用で2か所に置くため、入力欄のidが重複しないよう接尾辞を受け取る
-  const renderCalendarRegistrationLinks = (idSuffix: string) => showGoogleCalendarLinks ? (
+  const renderCalendarRegistrationLinks = (idSuffix: string) => showGoogleCalendarLinks && !returnBeforeDeparture ? (
     <div className="border-border bg-muted/40 mt-3 rounded-md border p-2 text-xs lg:text-sm">
       <div className="mb-2 space-y-1">
         <Label htmlFor={`google-account-${idSuffix}`} className="text-xs lg:text-sm">
@@ -785,7 +769,7 @@ export default function App() {
 
   const actionButtons = (
     <>
-      <Button size="sm" className="flex-1 gap-1.5 lg:text-[1.09375rem]" onClick={handleCopy}>
+      <Button size="sm" className="flex-1 gap-1.5 lg:text-[1.09375rem]" onClick={handleCopy} disabled={returnBeforeDeparture}>
         <Copy />
         {copied ? "コピーしました" : "メッセージをコピー"}
       </Button>
@@ -795,7 +779,7 @@ export default function App() {
         size="sm"
         className="gap-1.5 active:bg-muted lg:text-[1.09375rem]"
         onClick={handleAddToCalendar}
-        disabled={calendarEvents.length === 0}
+        disabled={calendarEvents.length === 0 || returnBeforeDeparture}
       >
         <CalendarPlus />
         カレンダーに登録
@@ -843,17 +827,16 @@ export default function App() {
 
         <div data-align="notice" className="border-foreground/20 bg-muted/40 rounded-md border px-3 py-2 text-xs leading-none lg:col-span-2 lg:text-sm">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-start gap-1.5">
               <Info className="size-3.5 shrink-0 lg:size-4" />
-              <span>
-                {hasNewScheduleData
-                  ? `便データ確認日：${formatDateLongJp(SCHEDULE_DATA_VERSION)}`
-                  : isScheduleExpired
+              <div className="space-y-1.5">
+                <p>便データ確認日：{formatDateLongJp(SCHEDULE_DATA_VERSION)}</p>
+                <p className={isScheduleExpired || isScheduleExpiringSoon ? "text-foreground" : "text-muted-foreground"}>
+                  {isScheduleExpired
                     ? "対応ダイヤ期間を過ぎています（直近のダイヤで暫定表示）"
-                    : isScheduleExpiringSoon
-                      ? `対応期限まで残り${daysToScheduleEnd}日`
-                      : `対応ダイヤ：〜${formatDateLongJp(SCHEDULE_VALID_TO)}`}
-              </span>
+                    : `${formatDateLongJp(SCHEDULE_VALID_TO)}まで対応${isScheduleExpiringSoon ? `（残り${daysToScheduleEnd}日）` : ""}`}
+                </p>
+              </div>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:flex-1 sm:justify-end">
               {SCHEDULE_SOURCE_LINKS.map((source) => (
@@ -878,16 +861,6 @@ export default function App() {
                 <RefreshCw className="size-3" />
                 ダイヤ更新
               </a>
-              {showScheduleNotice && (
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-2"
-                  onClick={markScheduleNoticeChecked}
-                >
-                  <Check className="size-3" />
-                  確認済み
-                </button>
-              )}
             </div>
           </div>
         </div>
@@ -937,12 +910,19 @@ export default function App() {
                     id="ret-date"
                     type="date"
                     value={returnDate}
+                    min={departureDate || undefined}
                     onChange={(e) => setReturnDate(e.target.value)}
-                    className={dateInputClass}
+                    aria-invalid={returnBeforeDeparture}
+                    className={`${dateInputClass} ${returnBeforeDeparture ? "border-destructive" : ""}`}
                   />
                 </div>
               )}
             </div>
+            {returnBeforeDeparture && (
+              <p role="alert" className="text-destructive text-xs lg:text-[0.9375rem]">
+                帰着日は出発日以降の日付を選んでください。
+              </p>
+            )}
 
             <div className="flex items-end gap-2">
               <div className="min-w-0 flex-1 space-y-1">
