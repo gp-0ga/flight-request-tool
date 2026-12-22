@@ -1,0 +1,87 @@
+name: Update flight schedule
+
+# 手動実行専用。アプリの「ダイヤ更新」ボタン、またはGitHubのActionsタブの「Run workflow」から実行する。
+# ANA公式の北海道エリア時刻表(PDF)を取得して、ANA運航分の便データを照合・更新し、
+# 変更があるときだけ確認用のPull Requestを作る。公開(本番反映)はPRをマージしたときに行われる。
+# JAL・HACは公式サイトが自動取得を拒否するため対象外(PRの本文に未確認と明記する)。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-flight-schedule
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install pdftotext
+        run: sudo apt-get update -y && sudo apt-get install -y poppler-utils
+
+      - run: npm ci
+
+      - name: Check ANA timetable and update flight data
+        id: ana
+        run: node scripts/update-ana-schedule.mjs --report "$RUNNER_TEMP/report.md"
+
+      # 公式サイトに変化があるときだけ data/flight-source-status.json が書き換わる。
+      # 変化を検知すると終了コード1になるが、ここでは記録を更新できればよい。
+      - name: Refresh official source snapshot
+        run: npm run flights:scan || true
+
+      - name: Show report in job summary
+        run: cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Detect changes
+        id: diff
+        run: |
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "**変更はありません。Pull Requestは作成しません。**" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm test
+          npm run flights:check
+          npm run lint
+          npm run build
+
+      - name: Open pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANA_CHANGED: ${{ steps.ana.outputs.changed }}
+        run: |
+          branch="auto/update-flight-schedule-${{ github.run_id }}"
+          if [ "$ANA_CHANGED" = "true" ]; then
+            title="ANAの時刻表に合わせて航空便データを更新"
+          else
+            title="公式サイトの変化を確認済みとして記録(便データの変更なし)"
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add src/data/flights.ts data/flight-source-status.json
+          git commit -m "$title"
+          git push origin "$branch"
+          if ! gh pr create --base master --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/report.md"; then
+            echo "::warning::Pull Requestを自動作成できませんでした(リポジトリ設定でActionsによるPR作成が許可されていない可能性があります)。"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Pull Requestを自動作成できませんでした。** ブランチ \`$branch\` はpush済みです。次のリンクから作成してください: https://github.com/${{ github.repository }}/compare/master...$branch?expand=1" >> "$GITHUB_STEP_SUMMARY"
+          fi

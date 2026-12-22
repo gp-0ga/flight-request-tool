@@ -2,6 +2,30 @@
 
 このツールはバックエンドを持たない静的SPAなので、航空便データはリポジトリ内の `src/data/flights.ts` を更新してデプロイします。
 
+## 0. 「ダイヤ更新」ボタン(ANA運航分の自動更新)
+
+アプリ上部の帯にある「ダイヤ更新」ボタンは、GitHubの実行ページ（`Update flight schedule`）を開く。そこで「Run workflow」を押すと次の処理が走る。
+
+1. ANA公式の北海道エリア時刻表(PDF)を取得し、`pdftotext`でテキスト化する（`scripts/update-ana-schedule.mjs`）
+2. アプリのANA運航分(NH便)と照合する。公式と違う便だけを`src/data/flights.ts`で書き換え、`SCHEDULE_DATA_VERSION`を今日にする
+3. 公式サイトの内容に変化があれば`data/flight-source-status.json`も更新する
+4. 変更があるときだけ、検証（`npm test`・`flights:check`・`lint`・`build`）を通して確認用のPull Requestを作る。**マージすると本番に反映される**。変更がなければ何も作らず、実行結果の画面に「変更なし」と出る
+
+自動では扱わないもの（PRの本文／実行結果の画面に残る）:
+
+- **JAL・HAC運航分**: 公式サイトが自動取得を拒否する（HACはJALの検索フォームへ遷移するだけ）ため、手動で確認する。`SCHEDULE_VALID_TO`もJAL・HACを確認できるまで延ばさない
+- 備考付き（運航日指定など）の便、データ側に曜日・運航日の条件が入っているNH便
+
+ローカルで試す場合（`pdftotext`が必要。サンドボックスなどプロキシ経由なら`NODE_USE_ENV_PROXY=1`を付ける）:
+
+```bash
+npm run flights:update -- --dry-run        # 書き換えずに結果だけ見る
+npm run flights:update -- --pdf-dir <dir>  # 取得済みのPDF(timetable_hokkaido_*.pdf)で実行
+npm test                                   # 解析・更新ロジックのテスト
+```
+
+初回に、リポジトリのSettings → Actions → General →「Workflow permissions」で、Actionsによる Pull Request の作成が許可されている必要がある。許可されていない場合、ブランチ(`auto/update-flight-schedule-*`)はpushされ、実行結果の画面にPR作成用のリンクが出る。
+
 ## 1. 変更通知
 
 次の2種類で変更に気づけるようにしています。

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { CalendarPlus, Check, Columns2, Copy, ExternalLink, Info, MapPinPlus, Plane, Plus, TrainFront, X } from "lucide-react"
+import { CalendarPlus, Check, Columns2, Copy, ExternalLink, Info, MapPinPlus, Plane, Plus, RefreshCw, TrainFront, X } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -15,6 +15,7 @@ import { AIRPORTS, airportLabel } from "@/data/airports"
 import { isValidGoogleAccount, loadGoogleAccount, saveGoogleAccount, withGoogleAccount } from "@/lib/googleAccount"
 import {
   SCHEDULE_DATA_VERSION,
+  SCHEDULE_UPDATE_URL,
   SCHEDULE_SOURCE_LINKS,
   SCHEDULE_VALID_TO,
   SCHEDULE_WARNING_DAYS,
@@ -840,32 +841,44 @@ export default function App() {
           )}
         </header>
 
-        {showScheduleNotice && (
-          <div data-align="notice" className="border-foreground/20 bg-muted/40 rounded-md border px-3 py-2 text-xs leading-none lg:col-span-2 lg:text-sm">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Info className="size-3.5 shrink-0 lg:size-4" />
-                <span className="truncate">
-                  {hasNewScheduleData
-                    ? `便データ確認日：${formatDateLongJp(SCHEDULE_DATA_VERSION)}`
-                    : isScheduleExpired
-                      ? "対応ダイヤ期間を過ぎています（直近のダイヤで暫定表示）"
-                      : `対応期限まで残り${daysToScheduleEnd}日`}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
-                {SCHEDULE_SOURCE_LINKS.map((source) => (
-                  <a
-                    key={source.url}
-                    href={source.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-2"
-                  >
-                    {source.label}
-                    <ExternalLink className="size-3" />
-                  </a>
-                ))}
+        <div data-align="notice" className="border-foreground/20 bg-muted/40 rounded-md border px-3 py-2 text-xs leading-none lg:col-span-2 lg:text-sm">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Info className="size-3.5 shrink-0 lg:size-4" />
+              <span>
+                {hasNewScheduleData
+                  ? `便データ確認日：${formatDateLongJp(SCHEDULE_DATA_VERSION)}`
+                  : isScheduleExpired
+                    ? "対応ダイヤ期間を過ぎています（直近のダイヤで暫定表示）"
+                    : isScheduleExpiringSoon
+                      ? `対応期限まで残り${daysToScheduleEnd}日`
+                      : `対応ダイヤ：〜${formatDateLongJp(SCHEDULE_VALID_TO)}`}
+              </span>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:flex-1 sm:justify-end">
+              {SCHEDULE_SOURCE_LINKS.map((source) => (
+                <a
+                  key={source.url}
+                  href={source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-2"
+                >
+                  {source.label}
+                  <ExternalLink className="size-3" />
+                </a>
+              ))}
+              <a
+                href={SCHEDULE_UPDATE_URL}
+                target="_blank"
+                rel="noreferrer"
+                title="GitHubの実行ページが開きます。「Run workflow」を押すと、ANAの最新の時刻表を確認し、変更があるときだけ確認用のPull Requestを作ります。"
+                className="border-foreground/30 bg-background text-foreground inline-flex items-center gap-1 rounded border px-1.5 py-1 font-medium active:bg-muted"
+              >
+                <RefreshCw className="size-3" />
+                ダイヤ更新
+              </a>
+              {showScheduleNotice && (
                 <button
                   type="button"
                   className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-2"
@@ -874,10 +887,10 @@ export default function App() {
                   <Check className="size-3" />
                   確認済み
                 </button>
-              </div>
+              )}
             </div>
           </div>
-        )}
+        </div>
 
         <Card data-align="form" className="gap-3 py-3">
           <CardContent className="space-y-3 px-3">

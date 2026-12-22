@@ -19,6 +19,10 @@ export const SCHEDULE_VALID_FROM = "2026-09-01"
 export const SCHEDULE_VALID_TO = "2027-01-04"
 export const SCHEDULE_DATA_VERSION = "2026-09-22"
 export const SCHEDULE_WARNING_DAYS = 14
+// 「ダイヤ更新」ボタンの移動先(GitHub Actionsの実行ページ)。ここで「Run workflow」を押すと、
+// ANA公式の時刻表を確認し、変更があるときだけ確認用のPull Requestが作られる。
+export const SCHEDULE_UPDATE_URL =
+  "https://github.com/gp-0ga/flight-request-tool/actions/workflows/update-flight-schedule.yml"
 export const SCHEDULE_SOURCE_LINKS = [
   {
     label: "ANA 北海道内路線時刻表",
