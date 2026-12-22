@@ -551,6 +551,15 @@ export default function App() {
   const returnBeforeDeparture =
     tripType === "roundtrip" && departureDate !== "" && returnDate !== "" && returnDate < departureDate
 
+  // 出発日を変えたとき、帰着日も合わせる。帰着日が出発日より前になる場合と、これまで
+  // 出発日と同じ日(日帰り)だった場合に、新しい出発日へ揃える。後ろの日に設定済みの帰着日は残す
+  const handleDepartureDateChange = (value: string) => {
+    setDepartureDate(value)
+    if (value && (returnDate === "" || returnDate < value || returnDate === departureDate)) {
+      setReturnDate(value)
+    }
+  }
+
   const handleCopy = async () => {
     if (returnBeforeDeparture) return
     await navigator.clipboard.writeText(message)
@@ -897,7 +906,7 @@ export default function App() {
                   id="dep-date"
                   type="date"
                   value={departureDate}
-                  onChange={(e) => setDepartureDate(e.target.value)}
+                  onChange={(e) => handleDepartureDateChange(e.target.value)}
                   className={dateInputClass}
                 />
               </div>
