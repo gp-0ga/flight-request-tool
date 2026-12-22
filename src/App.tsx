@@ -20,7 +20,8 @@ import {
   SCHEDULE_WARNING_DAYS,
   getFlights,
   getFlightsForDate,
-  getScheduleDateStatus,
+  isOutsideSchedule,
+  SCHEDULE_VALID_FROM,
   type Flight,
   type Period,
 } from "@/data/flights"
@@ -94,11 +95,10 @@ function flightLabel(flights: Flight[], flightNo: string): string {
   return f ? `${f.flightNo}(${f.dep}→${f.arr})` : ""
 }
 
+// 事務担当へ送る依頼文に入れる、便がないときの一文。
+// 対応期間外は、利用者向けの案内(画面に表示)を依頼文に混ぜないよう何も入れない。
 function noFlightMessage(date: string): string {
-  const status = getScheduleDateStatus(date)
-  if (status === "before" || status === "after") {
-    return "対応ダイヤ期間外です。航空会社公式サイトで便をご確認ください。"
-  }
+  if (isOutsideSchedule(date)) return ""
   return "選択日に運航する対象便が見つかりません。事務担当または航空会社へご確認ください。"
 }
 
@@ -246,7 +246,7 @@ function LegPicker({
     () => getFlights(origin, destination),
     [origin, destination]
   )
-  const scheduleStatus = getScheduleDateStatus(date)
+  const outsideSchedule = isOutsideSchedule(date)
   const allFlights = useMemo(
     () => getFlightsForDate(origin, destination, date),
     [origin, destination, date]
@@ -267,18 +267,30 @@ function LegPicker({
 
       {beforeControls}
 
-      {scheduleStatus === "before" || scheduleStatus === "after" ? (
-        <p className="text-destructive text-sm lg:text-[1.09375rem]">
-          対応ダイヤ期間外です。航空会社公式サイトで便をご確認ください。
+      {outsideSchedule && (
+        <p className="text-muted-foreground flex items-start gap-1.5 text-xs lg:text-[0.9375rem]">
+          <Info className="mt-0.5 size-3.5 shrink-0 lg:size-4" />
+          <span>
+            対応ダイヤ（{formatDateLongJp(SCHEDULE_VALID_FROM)}〜{formatDateLongJp(SCHEDULE_VALID_TO)}）の期間外のため、
+            直近のダイヤで暫定表示しています。便・時刻は航空会社の公式サイトでご確認ください。
+          </span>
         </p>
-      ) : routeFlights.length === 0 ? (
+      )}
+
+      {routeFlights.length === 0 ? (
         <p className="text-destructive text-sm lg:text-[1.09375rem]">
           該当便が見つかりません。事務担当に直接お問い合わせください。
         </p>
       ) : allFlights.length === 0 ? (
-        <p className="text-destructive text-sm lg:text-[1.09375rem]">
-          選択日に運航する対象便がありません。航空会社公式サイトでご確認ください。
-        </p>
+        outsideSchedule ? (
+          <p className="text-muted-foreground text-xs lg:text-[0.9375rem]">
+            期間外のため便の候補がありません。便を指定せずに依頼文を作成できます。
+          </p>
+        ) : (
+          <p className="text-destructive text-sm lg:text-[1.09375rem]">
+            選択日に運航する対象便がありません。航空会社公式サイトでご確認ください。
+          </p>
+        )
       ) : (
         <div className="space-y-2">
           <div className="flex gap-2">
@@ -407,7 +419,8 @@ export default function App() {
       `${formatDateJp(departureDate)} ${airportLabel(origin)} → ${airportLabel(destination)}`
     )
     if (outboundFlights.length === 0) {
-      lines.push(noFlightMessage(departureDate))
+      const noFlight = noFlightMessage(departureDate)
+      if (noFlight) lines.push(noFlight)
     } else if (outbound.flightNo) {
       lines.push(flightLabel(outboundFlights, outbound.flightNo))
     }
@@ -419,7 +432,8 @@ export default function App() {
         `${formatDateJp(returnDate)} ${airportLabel(inboundOrigin)} → ${airportLabel(inboundDestination)}`
       )
       if (inboundFlights.length === 0) {
-        lines.push(noFlightMessage(returnDate))
+        const noFlight = noFlightMessage(returnDate)
+        if (noFlight) lines.push(noFlight)
       } else if (inbound.flightNo) {
         lines.push(flightLabel(inboundFlights, inbound.flightNo))
       }
@@ -835,7 +849,7 @@ export default function App() {
                   {hasNewScheduleData
                     ? `便データ確認日：${formatDateLongJp(SCHEDULE_DATA_VERSION)}`
                     : isScheduleExpired
-                      ? "対応ダイヤ期間を過ぎています"
+                      ? "対応ダイヤ期間を過ぎています（直近のダイヤで暫定表示）"
                       : `対応期限まで残り${daysToScheduleEnd}日`}
                 </span>
               </div>
